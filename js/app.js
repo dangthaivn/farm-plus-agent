@@ -2,7 +2,7 @@
  * 6 thẻ: Văn phòng · Tổng quan · Cơ hội · Chờ duyệt · Phòng ban · Cài đặt.
  * Mọi thay đổi đều ghi vào DB (Firestore khi đã nối, localStorage ở chế độ demo). */
 const App = (() => {
-  const APP_VERSION = "v4";
+  const APP_VERSION = "v5";
   const AGENT_STYLE = {
     "tram-truong": { icon: "🎯", color: "#0e6247" },
     "quet-bai": { icon: "🔍", color: "#0284c7" },
@@ -677,13 +677,16 @@ const App = (() => {
   async function boot() {
     // Khởi động không được kẹt quá 10 giây: quá hạn thì vẫn hiện màn hình
     // đăng nhập để Sếp bấm được, thay vì treo ở màn hình trắng.
+    try { window.__fpaLog && window.__fpaLog("Đang khởi động…"); } catch (e) {}
     try {
       await Promise.race([
         DB.init(),
         new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 10000)),
       ]);
+      try { window.__fpaLog && window.__fpaLog(DB.isFirebase() ? "Đã nối Firebase — sẵn sàng đăng nhập." : "Chế độ demo — sẵn sàng đăng nhập."); } catch (e) {}
     } catch (e) {
       console.warn("Khởi động chậm/lỗi, vẫn hiện màn hình đăng nhập:", e);
+      try { window.__fpaLog && window.__fpaLog("Khởi động chậm (" + (e && e.message ? e.message : "không rõ") + ") — vẫn hiện màn hình đăng nhập."); } catch (e2) {}
     }
     try { await Auth.ensureAdmin(); } catch (e) { console.warn("ensureAdmin lỗi:", e); }
     let restored = null;
@@ -703,20 +706,26 @@ const App = (() => {
       btn.disabled = true;
       btn.textContent = "Đang đăng nhập…";
       try {
+        try { window.__fpaLog && window.__fpaLog("Đang đăng nhập…"); } catch (e2) {}
         const username = $("loginUser").value;
         const password = $("loginPass").value;
         const remember = $("loginRemember").checked;
         const res = await Auth.login(username, password, remember);
         if (!res || !res.ok) {
-          err.textContent = (res && res.error) || "Không đăng nhập được. Kiểm tra lại thông tin hoặc mạng.";
+          const msg = (res && res.error) || "Không đăng nhập được. Kiểm tra lại thông tin hoặc mạng.";
+          try { window.__fpaLog && window.__fpaLog("Đăng nhập thất bại: " + msg); } catch (e2) {}
+          err.textContent = msg;
           err.hidden = false;
           return;
         }
+        try { window.__fpaLog && window.__fpaLog("Đăng nhập thành công — đang mở Văn phòng…"); } catch (e2) {}
         Auth.setRememberedUser(username, remember);
         showApp(res.user);
         if (res.dataWarn) toast("Đã đăng nhập nhưng chưa tải được dữ liệu — tải lại trang thử.");
       } catch (ex) {
-        err.textContent = "Không đăng nhập được" + (ex && ex.message ? ": " + ex.message : ".") + " Thử tải lại trang.";
+        const msg = "Không đăng nhập được" + (ex && ex.message ? ": " + ex.message : ".") + " Thử tải lại trang.";
+        try { window.__fpaLog && window.__fpaLog(msg); } catch (e2) {}
+        err.textContent = msg;
         err.hidden = false;
       } finally {
         btn.disabled = false;
@@ -726,11 +735,18 @@ const App = (() => {
     $("loginUpdateBtn").addEventListener("click", checkUpdate);
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
+  function bootInit() {
     document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
     $("logoutBtn").addEventListener("click", logout);
     boot();
-  });
+  }
+  // Đăng ký khởi động kiểu an toàn: nếu DOMContentLoaded đã chạy rồi (tệp
+  // js về chậm do mạng/cache) thì chạy boot ngay, không chờ sự kiện nữa.
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootInit);
+  } else {
+    bootInit();
+  }
 
   return {
     switchView, toggleRoom, toggleAgent, sendMessage, previewScore, addLead, dismissLead, deleteLead,
