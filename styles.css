@@ -238,12 +238,12 @@ main{max-width:1180px;margin:0 auto;padding:20px 16px 110px}
 .scene-label{position:absolute;top:12px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.93);font-size:12.5px;font-weight:800;color:var(--green-deep);box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .scene-label.desks{left:12px}
 .scene-label.coffee{right:12px}
-.scene-agent{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:1px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:14px;padding:7px 8px;min-width:66px;box-shadow:0 4px 14px rgba(0,0,0,.22);cursor:pointer;font-size:11.5px;font-weight:700;color:var(--ink);text-align:center;line-height:1.25}
-.scene-agent .sa-ico{font-size:22px;line-height:1}
-.scene-agent .sa-dot{width:8px;height:8px;border-radius:50%;background:#9ca3af;margin-top:2px}
+.scene-agent{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:row;align-items:center;gap:6px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:999px;padding:6px 11px;box-shadow:0 4px 14px rgba(0,0,0,.22);cursor:pointer;font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap;line-height:1.2}
+.scene-agent .sa-ico{font-size:18px;line-height:1}
+.scene-agent .sa-name{white-space:nowrap}
+.scene-agent .sa-dot{width:8px;height:8px;border-radius:50%;background:#9ca3af;flex:none}
 .scene-agent.working .sa-dot{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.25)}
 .scene-agent.paused .sa-dot{background:var(--amber)}
-.scene-agent small{font-weight:600;color:var(--muted);font-size:10.5px}
 .scene-off{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,35,28,.5);color:#fff;font-weight:800;font-size:17px;line-height:1.6;text-align:center;padding:20px}
 
 /* ---------- Bảng thông báo ---------- */
@@ -256,7 +256,7 @@ main{max-width:1180px;margin:0 auto;padding:20px 16px 110px}
 
 @media (max-width:560px){
   .office-scene{min-height:430px}
-  .scene-agent{min-width:56px;padding:5px 6px;font-size:10.5px}
-  .scene-agent .sa-ico{font-size:18px}
+  .scene-agent{padding:5px 8px;font-size:11px}
+  .scene-agent .sa-ico{font-size:16px}
   .scene-label{font-size:11px;padding:5px 9px}
 }

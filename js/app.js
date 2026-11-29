@@ -2,7 +2,7 @@
  * 6 thẻ: Văn phòng · Tổng quan · Cơ hội · Chờ duyệt · Phòng ban · Cài đặt.
  * Mọi thay đổi đều ghi vào DB (Firestore khi đã nối, localStorage ở chế độ demo). */
 const App = (() => {
-  const APP_VERSION = "v7";
+  const APP_VERSION = "v8";
   // Cờ báo app đã khởi động xong — form đăng nhập được gắn sớm (tránh gửi
   // mặc định khi app chưa khởi động xong) nhưng chỉ cho đăng nhập khi cờ này bật.
   let bootReady = false;
@@ -80,13 +80,12 @@ const App = (() => {
     const activeGroups = db.groups.filter((g) => g.active).length;
     // Vị trí ngồi trong cảnh văn phòng 3D: bàn làm việc bên trái, góc cà phê bên phải.
     const deskSlots = [[10, 28], [24, 24], [38, 30], [52, 26], [12, 62], [26, 66], [40, 62], [54, 68]];
-    const coffeeSlots = [[69, 46], [81, 46], [93, 46], [69, 66], [81, 66], [93, 66], [69, 86], [81, 86]];
+    const coffeeSlots = [[69, 44], [81, 44], [93, 44], [69, 66], [81, 66], [93, 66], [69, 88], [81, 88]];
     const chip = (a, slot) => {
       const st = agentStyle(a.key);
       const cls = a.status === "active" ? "working" : a.status === "paused" ? "paused" : "";
-      const note = a.status === "active" ? "Đang làm việc" : a.status === "paused" ? "Tạm dừng" : "Chờ việc · ☕";
       return `<button type="button" class="scene-agent ${cls}" style="left:${slot[0]}%;top:${slot[1]}%" onclick="App.agentInfo('${a.key}')" title="${esc(a.name)} — ${esc(a.role)}">
-        <span class="sa-ico">${st.icon}</span>${esc(a.name)}<span class="sa-dot"></span><small>${note}</small></button>`;
+        <span class="sa-ico">${st.icon}</span><span class="sa-name">${esc(a.name)}</span><span class="sa-dot"></span></button>`;
     };
     const h = new Date().getHours();
     const greet = h < 11 ? "Chào buổi sáng" : h < 13 ? "Chào buổi trưa" : h < 18 ? "Chào buổi chiều" : "Chào buổi tối";
