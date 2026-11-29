@@ -7,8 +7,8 @@
 <meta name="description" content="Farm Plus Agent — Phòng ban AI của cửa hàng Farm Plus">
 <title>Farm Plus Agent — Phòng ban AI</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/icon.svg">
+<link rel="icon" href="icons/logo-mark.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/logo-mark.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -22,8 +22,12 @@
 
 <!-- ============ MÀN HÌNH ĐĂNG NHẬP ============ -->
 <div id="loginScreen" class="login-screen">
-  <div class="login-card">
-    <div class="login-logo"><span>F</span></div>
+  <div class="door-scene">
+    <div class="door-frame" id="doorFrame">
+      <div class="door-light"></div>
+      <div class="door login-card" id="officeDoor">
+        <div class="door-sign">VĂN PHÒNG FARM PLUS</div>
+        <div class="login-logo"><img src="icons/logo.png" alt="Farm Plus"></div>
     <h1>Farm Plus Agent</h1>
     <p class="login-sub">Phòng ban AI của cửa hàng Farm Plus</p>
     <form id="loginForm" autocomplete="off">
@@ -44,6 +48,10 @@
     <p id="loginStatus" class="login-version muted"></p>
     <button id="loginUpdateBtn" class="btn btn-outline btn-block" type="button" style="margin-top:10px">⟳ Kiểm tra bản mới</button>
     <p class="login-hint muted">Chưa nối Firebase thì app chạy ở chế độ demo trên máy này.<br>Xem HUONG-DAN-NOI-FIREBASE.md để nối dữ liệu thật.</p>
+        <span class="door-handle" aria-hidden="true"></span>
+      </div>
+    </div>
+    <p class="door-caption">🚪 Cửa văn phòng Farm Plus — đăng nhập để mở cửa vào phòng làm việc.</p>
   </div>
 </div>
 
@@ -51,7 +59,7 @@
 <div id="app" hidden>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand"><span class="brand-mark">F</span><span class="brand-name">Farm Plus Agent</span><span id="roomPill" class="room-pill"></span></div>
+      <div class="brand"><span class="brand-mark"><img src="icons/logo-mark.png" alt="Farm Plus"></span><span class="brand-name">Farm Plus Agent</span><span id="roomPill" class="room-pill"></span></div>
       <nav class="topnav" id="topnav">
         <button class="nav-tab active" data-view="office" type="button">🏢 Văn phòng</button>
         <button class="nav-tab" data-view="overview" type="button">📊 Tổng quan</button>

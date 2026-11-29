@@ -2,7 +2,7 @@
  * 6 thẻ: Văn phòng · Tổng quan · Cơ hội · Chờ duyệt · Phòng ban · Cài đặt.
  * Mọi thay đổi đều ghi vào DB (Firestore khi đã nối, localStorage ở chế độ demo). */
 const App = (() => {
-  const APP_VERSION = "v5";
+  const APP_VERSION = "v6";
   const AGENT_STYLE = {
     "tram-truong": { icon: "🎯", color: "#0e6247" },
     "quet-bai": { icon: "🔍", color: "#0284c7" },
@@ -72,15 +72,26 @@ const App = (() => {
   function renderOffice() {
     const db = DB.get();
     const on = !!db.settings.roomOn;
-    const activeAgents = db.agents.filter((a) => a.status === "active").length;
+    const activeAgents = db.agents.filter((a) => a.status === "active");
+    const idleAgents = db.agents.filter((a) => a.status !== "active");
     const activeGroups = db.groups.filter((g) => g.active).length;
+    // Vị trí ngồi trong cảnh văn phòng 3D: bàn làm việc bên trái, góc cà phê bên phải.
+    const deskSlots = [[10, 28], [24, 24], [38, 30], [52, 26], [12, 62], [26, 66], [40, 62], [54, 68]];
+    const coffeeSlots = [[70, 52], [82, 48], [92, 58], [70, 74], [82, 80], [92, 78], [76, 64], [88, 68]];
+    const chip = (a, slot) => {
+      const st = agentStyle(a.key);
+      const cls = a.status === "active" ? "working" : a.status === "paused" ? "paused" : "";
+      const note = a.status === "active" ? "Đang làm việc" : a.status === "paused" ? "Tạm dừng" : "Chờ việc · ☕";
+      return `<button type="button" class="scene-agent ${cls}" style="left:${slot[0]}%;top:${slot[1]}%" onclick="App.agentInfo('${a.key}')" title="${esc(a.name)} — ${esc(a.role)}">
+        <span class="sa-ico">${st.icon}</span>${esc(a.name)}<span class="sa-dot"></span><small>${note}</small></button>`;
+    };
     const h = new Date().getHours();
     const greet = h < 11 ? "Chào buổi sáng" : h < 13 ? "Chào buổi trưa" : h < 18 ? "Chào buổi chiều" : "Chào buổi tối";
     $("view-office").innerHTML = `
       <div class="master-bar">
         <div class="mb-text">
           <h2>${greet}, Sếp 👋</h2>
-          <p>${on ? `Phòng đang mở — ${activeAgents}/${db.agents.length} agent đang chạy · ${activeGroups}/${db.groups.length} nhóm đang quét.` : "Phòng đang tắt — mọi agent đã dừng. Bật công tắc để phòng làm việc trở lại."}</p>
+          <p>${on ? `Phòng đang mở — ${activeAgents.length}/${db.agents.length} agent đang chạy · ${activeGroups}/${db.groups.length} nhóm đang quét.` : "Phòng đang tắt — mọi agent đã dừng. Bật công tắc để phòng làm việc trở lại."}</p>
         </div>
         <label class="switch" title="Bật / tắt cả phòng">
           <input type="checkbox" ${on ? "checked" : ""} onchange="App.toggleRoom(this.checked)" aria-label="Bật tắt cả phòng">
@@ -88,8 +99,16 @@ const App = (() => {
         </label>
       </div>
 
+      <div class="office-scene ${on ? "" : "off"}">
+        <span class="scene-label desks">🪑 Khu làm việc — ${activeAgents.length} người</span>
+        <span class="scene-label coffee">☕ Góc cà phê — ${idleAgents.length} người</span>
+        ${activeAgents.map((a, i) => chip(a, deskSlots[i % deskSlots.length])).join("")}
+        ${idleAgents.map((a, i) => chip(a, coffeeSlots[i % coffeeSlots.length])).join("")}
+        ${on ? "" : `<div class="scene-off">🔒 Phòng đang tắt — mọi người đang nghỉ.<br>Bật công tắc tổng để cả phòng làm việc trở lại.</div>`}
+      </div>
+
       <div class="card">
-        <div class="card-head"><h3>👥 Ai đang trong phòng</h3><span class="muted">${activeAgents} đang chạy</span></div>
+        <div class="card-head"><h3>👥 Ai đang trong phòng</h3><span class="muted">${activeAgents.length} đang chạy</span></div>
         <div class="staff-grid">
           ${db.agents.map((a) => {
             const st = agentStyle(a.key);
@@ -115,8 +134,8 @@ const App = (() => {
 
       <div class="grid-2">
         <div class="card">
-          <div class="card-head"><h3>⚡ Hoạt động đang diễn ra</h3><button class="btn btn-sm" type="button" onclick="App.switchView('overview')">Xem tất cả</button></div>
-          ${activityHtml(db.activity.slice(0, 6))}
+          <div class="card-head"><h3>🔔 Bảng thông báo</h3><span class="muted">Cập nhật ${esc(DB.fmtDate(new Date().toISOString()))}</span></div>
+          <div class="notif-list">${notificationsHtml(db)}</div>
         </div>
         <div class="card">
           <div class="card-head"><h3>💬 Trao đổi với Trạm trưởng</h3></div>
@@ -126,7 +145,7 @@ const App = (() => {
               <input id="chatInput" type="text" placeholder="Nhắn chỉ đạo cho Trạm trưởng…" autocomplete="off">
               <button class="btn btn-primary" type="submit">Gửi</button>
             </form>
-            <p class="sub">Tin nhắn lưu trong app — Sen đọc và trả lời khi kiểm tra. Việc gấp nhắn thẳng vào chat với Sen cho nhanh.</p>
+            <p class="sub">Trạm trưởng trả lời ngay bằng bản tin nhanh từ dữ liệu trong app. Tin nhắn lưu trong app — Sen đọc khi kiểm tra.</p>
           </div>
         </div>
       </div>`;
@@ -146,6 +165,34 @@ const App = (() => {
     return list.map((m) => `<div class="msg ${m.from === "boss" ? "boss" : "manager"}">${esc(m.text)}<span class="msg-time">${esc(DB.fmtDate(m.createdAt))}</span></div>`).join("");
   }
 
+  // Bảng thông báo: mọi con số quan trọng của phòng, gom một chỗ.
+  function notificationsHtml(db) {
+    const on = !!db.settings.roomOn;
+    const activeAgents = db.agents.filter((a) => a.status === "active").length;
+    const activeGroups = db.groups.filter((g) => g.active).length;
+    const newLeads = db.leads.filter((l) => l.status === "new").length;
+    const opps = db.leads.filter((l) => l.verdict === "opportunity" && (l.status === "new" || l.status === "pending")).length;
+    const pending = db.drafts.filter((d) => d.status === "pending").length;
+    const todayAct = db.activity.filter((a) => String(a.createdAt || "").slice(0, 10) === DB.todayStr()).length;
+    const setupCount = db.agents.filter((a) => a.status === "setup").length;
+    const rows = [];
+    rows.push({ icon: on ? "🟢" : "🔴", cls: "", html: `<b>Phòng ${on ? "đang mở" : "đang tắt"}</b> — ${activeAgents}/${db.agents.length} agent đang chạy · ${activeGroups}/${db.groups.length} nhóm đang quét.` });
+    if (opps) rows.push({ icon: "🎯", cls: "alert", html: `<b>${opps} cơ hội mua hàng</b> đang chờ Sếp xem (${newLeads} bài mới).` });
+    if (pending) rows.push({ icon: "✅", cls: "alert", html: `<b>${pending} bản nháp</b> đang chờ Sếp duyệt trước khi gửi/đăng.` });
+    if (!activeGroups) rows.push({ icon: "👥", cls: "warn", html: `<b>Chưa bật nhóm quét nào</b> — vào Cài đặt bật nhóm để agent Quét bài bắt đầu tìm khách.` });
+    if (setupCount) rows.push({ icon: "🛠️", cls: "warn", html: `<b>${setupCount} agent đang chờ thiết lập</b> — bật công tắc ở từng người để họ bắt đầu làm việc.` });
+    if (db.settings.dailyReplyLimit == null) rows.push({ icon: "💬", cls: "", html: `Chưa đặt <b>giới hạn trả lời mỗi ngày</b> — vào Cài đặt để chốt.` });
+    if (!db.settings.postSlots) rows.push({ icon: "🕒", cls: "", html: `Chưa đặt <b>khung giờ đăng bài</b> — vào Cài đặt để chốt.` });
+    rows.push({ icon: "⚡", cls: "", html: `Hôm nay đã có <b>${todayAct} hoạt động</b> trong phòng.` });
+    db.activity.slice(0, 3).forEach((a) => rows.push({ icon: "🗒️", cls: "", html: `<b>${esc(agentName(a.agentKey))}</b> — ${esc(a.message)} <span class="n-sub">${esc(DB.fmtDate(a.createdAt))}</span>` }));
+    return rows.map((r) => `<div class="notif-row ${r.cls}"><span class="n-ico">${r.icon}</span><div>${r.html}</div></div>`).join("");
+  }
+  function agentInfo(key) {
+    const a = agentByKey(key);
+    if (!a) return;
+    const st = a.status === "active" ? "đang làm việc" : a.status === "paused" ? "đang tạm dừng" : "đang chờ việc — ra góc cà phê ☕";
+    toast(`${a.name} (${a.role}) ${st}. Lịch: ${a.schedule}.`);
+  }
   async function toggleRoom(on) {
     const db = DB.get();
     db.settings.roomOn = on;
@@ -174,6 +221,14 @@ const App = (() => {
     if (!text) return;
     await DB.put("messages", { id: DB.uid("msg"), from: "boss", text, createdAt: new Date().toISOString() });
     input.value = "";
+    // Trạm trưởng trả lời ngay bằng bản tin nhanh từ dữ liệu thật trong app.
+    const db = DB.get();
+    const opps = db.leads.filter((l) => l.verdict === "opportunity" && (l.status === "new" || l.status === "pending")).length;
+    const pending = db.drafts.filter((d) => d.status === "pending").length;
+    const activeGroups = db.groups.filter((g) => g.active).length;
+    const activeAgents = db.agents.filter((a) => a.status === "active").length;
+    const reply = `Đã nhận chỉ đạo của Sếp. Báo cáo nhanh: ${activeAgents}/${db.agents.length} agent đang chạy, ${activeGroups}/${db.groups.length} nhóm đang quét, ${opps} cơ hội và ${pending} bản nháp đang chờ duyệt.`;
+    await DB.put("messages", { id: DB.uid("msg"), from: "manager", text: reply, createdAt: new Date().toISOString() });
     renderOffice();
     toast("Đã gửi cho Trạm trưởng.");
   }
@@ -664,11 +719,22 @@ const App = (() => {
     const u = $("loginUser");
     if (u && !u.value) u.value = Auth.rememberedUser() || "";
   }
-  function showApp(user) {
-    $("loginScreen").hidden = true;
-    $("app").hidden = false;
-    $("currentUserLabel").textContent = "👋 " + (user.name || user.username);
-    switchView("office");
+  function showApp(user, animate) {
+    const open = () => {
+      $("loginScreen").hidden = true;
+      $("app").hidden = false;
+      $("currentUserLabel").textContent = "👋 " + (user.name || user.username);
+      switchView("office");
+    };
+    if (animate) {
+      // Mở cánh cửa văn phòng rồi mới bước vào phòng.
+      const door = $("officeDoor");
+      const frame = $("doorFrame");
+      if (door) door.classList.add("open");
+      if (frame) frame.classList.add("open");
+      try { window.__fpaLog && window.__fpaLog("Cửa đang mở — chào mừng Sếp vào phòng!"); } catch (e) {}
+      setTimeout(open, 950);
+    } else open();
   }
   function logout() {
     Auth.logout();
@@ -691,7 +757,7 @@ const App = (() => {
     try { await Auth.ensureAdmin(); } catch (e) { console.warn("ensureAdmin lỗi:", e); }
     let restored = null;
     try { restored = Auth.restoreSession(); } catch (e) { console.warn("restoreSession lỗi:", e); }
-    if (restored) { showApp(restored); return; }
+    if (restored) { showApp(restored, false); return; }
     showLogin();
     $("togglePass").addEventListener("click", () => {
       const p = $("loginPass");
@@ -720,7 +786,7 @@ const App = (() => {
         }
         try { window.__fpaLog && window.__fpaLog("Đăng nhập thành công — đang mở Văn phòng…"); } catch (e2) {}
         Auth.setRememberedUser(username, remember);
-        showApp(res.user);
+        showApp(res.user, true);
         if (res.dataWarn) toast("Đã đăng nhập nhưng chưa tải được dữ liệu — tải lại trang thử.");
       } catch (ex) {
         const msg = "Không đăng nhập được" + (ex && ex.message ? ": " + ex.message : ".") + " Thử tải lại trang.";
@@ -751,6 +817,6 @@ const App = (() => {
   return {
     switchView, toggleRoom, toggleAgent, sendMessage, previewScore, addLead, dismissLead, deleteLead,
     decideDraft, deleteDraft, openDraftModal, saveDraft, openReportModal, saveReport, bulkAgents,
-    toggleGroup, saveSettings, saveStore, changePassword, checkUpdate, logout, closeModal,
+    toggleGroup, saveSettings, saveStore, changePassword, checkUpdate, logout, closeModal, agentInfo,
   };
 })();
