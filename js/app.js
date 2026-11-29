@@ -2,7 +2,7 @@
  * 6 thẻ: Văn phòng · Tổng quan · Cơ hội · Chờ duyệt · Phòng ban · Cài đặt.
  * Mọi thay đổi đều ghi vào DB (Firestore khi đã nối, localStorage ở chế độ demo). */
 const App = (() => {
-  const APP_VERSION = "v8";
+  const APP_VERSION = "v9";
   // Cờ báo app đã khởi động xong — form đăng nhập được gắn sớm (tránh gửi
   // mặc định khi app chưa khởi động xong) nhưng chỉ cho đăng nhập khi cờ này bật.
   let bootReady = false;
@@ -78,13 +78,11 @@ const App = (() => {
     const activeAgents = db.agents.filter((a) => a.status === "active");
     const idleAgents = db.agents.filter((a) => a.status !== "active");
     const activeGroups = db.groups.filter((g) => g.active).length;
-    // Vị trí ngồi trong cảnh văn phòng 3D: bàn làm việc bên trái, góc cà phê bên phải.
-    const deskSlots = [[10, 28], [24, 24], [38, 30], [52, 26], [12, 62], [26, 66], [40, 62], [54, 68]];
-    const coffeeSlots = [[69, 44], [81, 44], [93, 44], [69, 66], [81, 66], [93, 66], [69, 88], [81, 88]];
-    const chip = (a, slot) => {
+    // Chip agent xếp theo dòng trong từng khu (tự xuống hàng, không chồng nhau).
+    const chip = (a) => {
       const st = agentStyle(a.key);
       const cls = a.status === "active" ? "working" : a.status === "paused" ? "paused" : "";
-      return `<button type="button" class="scene-agent ${cls}" style="left:${slot[0]}%;top:${slot[1]}%" onclick="App.agentInfo('${a.key}')" title="${esc(a.name)} — ${esc(a.role)}">
+      return `<button type="button" class="scene-agent ${cls}" onclick="App.agentInfo('${a.key}')" title="${esc(a.name)} — ${esc(a.role)}">
         <span class="sa-ico">${st.icon}</span><span class="sa-name">${esc(a.name)}</span><span class="sa-dot"></span></button>`;
     };
     const h = new Date().getHours();
@@ -102,10 +100,14 @@ const App = (() => {
       </div>
 
       <div class="office-scene ${on ? "" : "off"}">
-        <span class="scene-label desks">🪑 Khu làm việc — ${activeAgents.length} người</span>
-        <span class="scene-label coffee">☕ Góc cà phê — ${idleAgents.length} người</span>
-        ${activeAgents.map((a, i) => chip(a, deskSlots[i % deskSlots.length])).join("")}
-        ${idleAgents.map((a, i) => chip(a, coffeeSlots[i % coffeeSlots.length])).join("")}
+        <div class="scene-zone desks-zone">
+          <span class="scene-label">🪑 Khu làm việc — ${activeAgents.length} người</span>
+          <div class="scene-chips">${activeAgents.map((a) => chip(a)).join("") || `<span class="scene-empty">Chưa có ai ngồi làm — bật agent để họ vào bàn.</span>`}</div>
+        </div>
+        <div class="scene-zone coffee-zone">
+          <span class="scene-label">☕ Góc cà phê — ${idleAgents.length} người</span>
+          <div class="scene-chips">${idleAgents.map((a) => chip(a)).join("") || `<span class="scene-empty">Không ai ở góc cà phê.</span>`}</div>
+        </div>
         ${on ? "" : `<div class="scene-off">🔒 Phòng đang tắt — mọi người đang nghỉ.<br>Bật công tắc tổng để cả phòng làm việc trở lại.</div>`}
       </div>
 
