@@ -15,6 +15,7 @@ button{font-family:inherit;cursor:pointer}
 input,select,textarea{font-family:inherit;font-size:16px}
 .muted{color:var(--muted)}
 .hidden{display:none!important}
+[hidden]{display:none!important}
 
 /* ---------- Nút ---------- */
 .btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:10px 16px;font-weight:600;font-size:14px}

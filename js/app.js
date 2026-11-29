@@ -2,7 +2,10 @@
  * 6 thẻ: Văn phòng · Tổng quan · Cơ hội · Chờ duyệt · Phòng ban · Cài đặt.
  * Mọi thay đổi đều ghi vào DB (Firestore khi đã nối, localStorage ở chế độ demo). */
 const App = (() => {
-  const APP_VERSION = "v6";
+  const APP_VERSION = "v7";
+  // Cờ báo app đã khởi động xong — form đăng nhập được gắn sớm (tránh gửi
+  // mặc định khi app chưa khởi động xong) nhưng chỉ cho đăng nhập khi cờ này bật.
+  let bootReady = false;
   const AGENT_STYLE = {
     "tram-truong": { icon: "🎯", color: "#0e6247" },
     "quet-bai": { icon: "🔍", color: "#0284c7" },
@@ -77,7 +80,7 @@ const App = (() => {
     const activeGroups = db.groups.filter((g) => g.active).length;
     // Vị trí ngồi trong cảnh văn phòng 3D: bàn làm việc bên trái, góc cà phê bên phải.
     const deskSlots = [[10, 28], [24, 24], [38, 30], [52, 26], [12, 62], [26, 66], [40, 62], [54, 68]];
-    const coffeeSlots = [[70, 52], [82, 48], [92, 58], [70, 74], [82, 80], [92, 78], [76, 64], [88, 68]];
+    const coffeeSlots = [[69, 46], [81, 46], [93, 46], [69, 66], [81, 66], [93, 66], [69, 86], [81, 86]];
     const chip = (a, slot) => {
       const st = agentStyle(a.key);
       const cls = a.status === "active" ? "working" : a.status === "paused" ? "paused" : "";
@@ -718,6 +721,8 @@ const App = (() => {
     $("loginVersion").textContent = "Phiên bản " + APP_VERSION + (DB.isFirebase() ? " · Đã nối Firebase" : " · Chế độ demo");
     const u = $("loginUser");
     if (u && !u.value) u.value = Auth.rememberedUser() || "";
+    const rm = $("loginRemember");
+    if (rm) rm.checked = !!Auth.rememberedUser();
   }
   function showApp(user, animate) {
     const open = () => {
@@ -757,18 +762,29 @@ const App = (() => {
     try { await Auth.ensureAdmin(); } catch (e) { console.warn("ensureAdmin lỗi:", e); }
     let restored = null;
     try { restored = Auth.restoreSession(); } catch (e) { console.warn("restoreSession lỗi:", e); }
+    bootReady = true;
     if (restored) { showApp(restored, false); return; }
     showLogin();
+  }
+
+  // Gắn form đăng nhập SỚM (ngay khi trang tải xong) để bấm Đăng nhập lúc app
+  // đang khởi động cũng không bị gửi mặc định (tải lại trang với dấu "?").
+  function bindLoginForm() {
     $("togglePass").addEventListener("click", () => {
       const p = $("loginPass");
       p.type = p.type === "password" ? "text" : "password";
     });
-    $("loginRemember").checked = !!Auth.rememberedUser();
+    $("loginUpdateBtn").addEventListener("click", checkUpdate);
     $("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = $("loginBtn");
       const err = $("loginError");
       err.hidden = true;
+      if (!bootReady) {
+        err.textContent = "App đang khởi động, chờ 2 giây rồi bấm Đăng nhập lại.";
+        err.hidden = false;
+        return;
+      }
       btn.disabled = true;
       btn.textContent = "Đang đăng nhập…";
       try {
@@ -798,12 +814,15 @@ const App = (() => {
         btn.textContent = "Đăng nhập";
       }
     });
-    $("loginUpdateBtn").addEventListener("click", checkUpdate);
   }
 
   function bootInit() {
     document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
     $("logoutBtn").addEventListener("click", logout);
+    // Hiện phiên bản ngay từ đầu để không bao giờ thấy màn hình đăng nhập trống.
+    const lv = $("loginVersion");
+    if (lv) lv.textContent = "Phiên bản " + APP_VERSION + " · Đang khởi động…";
+    bindLoginForm();
     boot();
   }
   // Đăng ký khởi động kiểu an toàn: nếu DOMContentLoaded đã chạy rồi (tệp
