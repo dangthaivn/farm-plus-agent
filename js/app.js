@@ -2,7 +2,7 @@
  * 6 thẻ: Văn phòng · Tổng quan · Cơ hội · Chờ duyệt · Phòng ban · Cài đặt.
  * Mọi thay đổi đều ghi vào DB (Firestore khi đã nối, localStorage ở chế độ demo). */
 const App = (() => {
-  const APP_VERSION = "v3";
+  const APP_VERSION = "v4";
   const AGENT_STYLE = {
     "tram-truong": { icon: "🎯", color: "#0e6247" },
     "quet-bai": { icon: "🔍", color: "#0284c7" },
@@ -675,9 +675,19 @@ const App = (() => {
     location.reload();
   }
   async function boot() {
-    await DB.init();
-    await Auth.ensureAdmin();
-    const restored = Auth.restoreSession();
+    // Khởi động không được kẹt quá 10 giây: quá hạn thì vẫn hiện màn hình
+    // đăng nhập để Sếp bấm được, thay vì treo ở màn hình trắng.
+    try {
+      await Promise.race([
+        DB.init(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 10000)),
+      ]);
+    } catch (e) {
+      console.warn("Khởi động chậm/lỗi, vẫn hiện màn hình đăng nhập:", e);
+    }
+    try { await Auth.ensureAdmin(); } catch (e) { console.warn("ensureAdmin lỗi:", e); }
+    let restored = null;
+    try { restored = Auth.restoreSession(); } catch (e) { console.warn("restoreSession lỗi:", e); }
     if (restored) { showApp(restored); return; }
     showLogin();
     $("togglePass").addEventListener("click", () => {
@@ -692,15 +702,26 @@ const App = (() => {
       err.hidden = true;
       btn.disabled = true;
       btn.textContent = "Đang đăng nhập…";
-      const username = $("loginUser").value;
-      const password = $("loginPass").value;
-      const remember = $("loginRemember").checked;
-      const res = await Auth.login(username, password, remember);
-      btn.disabled = false;
-      btn.textContent = "Đăng nhập";
-      if (!res.ok) { err.textContent = res.error; err.hidden = false; return; }
-      Auth.setRememberedUser(username, remember);
-      showApp(res.user);
+      try {
+        const username = $("loginUser").value;
+        const password = $("loginPass").value;
+        const remember = $("loginRemember").checked;
+        const res = await Auth.login(username, password, remember);
+        if (!res || !res.ok) {
+          err.textContent = (res && res.error) || "Không đăng nhập được. Kiểm tra lại thông tin hoặc mạng.";
+          err.hidden = false;
+          return;
+        }
+        Auth.setRememberedUser(username, remember);
+        showApp(res.user);
+        if (res.dataWarn) toast("Đã đăng nhập nhưng chưa tải được dữ liệu — tải lại trang thử.");
+      } catch (ex) {
+        err.textContent = "Không đăng nhập được" + (ex && ex.message ? ": " + ex.message : ".") + " Thử tải lại trang.";
+        err.hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Đăng nhập";
+      }
     });
     $("loginUpdateBtn").addEventListener("click", checkUpdate);
   }

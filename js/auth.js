@@ -68,12 +68,16 @@ const Auth = (() => {
       if (code === "auth/user-disabled") return { ok: false, error: "Tài khoản này đã bị khóa." };
       if (code === "auth/too-many-requests") return { ok: false, error: "Đăng nhập sai quá nhiều lần. Thử lại sau ít phút." };
       if (code === "auth/network-request-failed") return { ok: false, error: "Không có mạng. Kiểm tra kết nối rồi thử lại." };
-      return { ok: false, error: "Đăng nhập quá lâu (mạng chậm hoặc mất kết nối). Kiểm tra mạng rồi thử lại." };
+      return { ok: false, error: "Đăng nhập quá lâu (mạng chậm hoặc mất kết nối). Kiểm tra mạng rồi thử lại." + (code ? " (" + code + ")" : "") };
     }
+    // Đã xác thực xong: dữ liệu tải chậm/lỗi thì vẫn cho vào app (kèm cảnh
+    // báo) thay vì bắt đăng nhập lại — tránh lỗi tải dữ liệu đội lốt lỗi
+    // đăng nhập, vì lúc đó tài khoản Firebase vốn đã đăng nhập rồi.
+    let dataWarn = false;
     try {
       await DB.withTimeout(DB.loadAfterLogin(), 20000);
     } catch (e) {
-      return { ok: false, error: "Đã đăng nhập nhưng tải dữ liệu quá lâu. Kiểm tra mạng rồi thử lại." };
+      dataWarn = true;
     }
     const db = DB.get();
     const base = username.split("@")[0];
@@ -81,9 +85,9 @@ const Auth = (() => {
       || db.employees.find((e) => e.username === base);
     if (!emp) {
       emp = { id: cred.user.uid, username: base, name: "Quản trị viên", role: "Quản trị", phone: "", note: "" };
-      await DB.put("employees", emp);
+      try { await DB.put("employees", emp); } catch (e) { /* vào app trước, ghi hồ sơ sau */ }
     }
-    return { ok: true, user: emp };
+    return { ok: true, user: emp, dataWarn };
   }
 
   async function login(username, password, remember) {
@@ -102,7 +106,7 @@ const Auth = (() => {
       const other = remember ? sessionStorage : localStorage;
       try { other.removeItem(SESSION_KEY); } catch (e) { /* bỏ qua */ }
       try { store.setItem(SESSION_KEY, JSON.stringify({ username: currentUser.username, ts: Date.now() })); } catch (e) { /* bỏ qua */ }
-      return { ok: true, user: currentUser };
+      return { ok: true, user: currentUser, dataWarn: !!res.dataWarn };
     } catch (e) {
       const code = e && e.code ? String(e.code) : "";
       const msg = {

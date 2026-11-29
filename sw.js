@@ -1,7 +1,7 @@
 /* Farm Plus Agent — service worker, ưu tiên MẠNG cho app shell (học từ KOMATI).
  * Mỗi lần mở app là thử tải bản mới từ máy chủ trước, chỉ dùng bản đã lưu
  * khi mất mạng. QUAN TRỌNG: tăng số phiên bản CACHE sau MỖI lần deploy. */
-const CACHE = "farmplus-agent-v3";
+const CACHE = "farmplus-agent-v4";
 const ASSETS = [
   "./",
   "./index.html",
