@@ -61,6 +61,13 @@ const Auth = (() => {
     try {
       cred = await DB.withTimeout(firebase.auth().signInWithEmailAndPassword(email, password), 20000);
     } catch (e) {
+      const code = e && e.code ? String(e.code) : "";
+      if (code === "auth/user-not-found" || code === "auth/wrong-password" || code === "auth/invalid-credential" || code === "auth/invalid-email") {
+        return { ok: false, error: "Tên đăng nhập hoặc mật khẩu chưa đúng." };
+      }
+      if (code === "auth/user-disabled") return { ok: false, error: "Tài khoản này đã bị khóa." };
+      if (code === "auth/too-many-requests") return { ok: false, error: "Đăng nhập sai quá nhiều lần. Thử lại sau ít phút." };
+      if (code === "auth/network-request-failed") return { ok: false, error: "Không có mạng. Kiểm tra kết nối rồi thử lại." };
       return { ok: false, error: "Đăng nhập quá lâu (mạng chậm hoặc mất kết nối). Kiểm tra mạng rồi thử lại." };
     }
     try {
