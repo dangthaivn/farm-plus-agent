@@ -2,7 +2,7 @@
  * 6 thẻ: Văn phòng · Tổng quan · Cơ hội · Chờ duyệt · Phòng ban · Cài đặt.
  * Mọi thay đổi đều ghi vào DB (Firestore khi đã nối, localStorage ở chế độ demo). */
 const App = (() => {
-  const APP_VERSION = "v1";
+  const APP_VERSION = "v2";
   const AGENT_STYLE = {
     "tram-truong": { icon: "🎯", color: "#0e6247" },
     "quet-bai": { icon: "🔍", color: "#0284c7" },
